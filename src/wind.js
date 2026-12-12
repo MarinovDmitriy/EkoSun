@@ -45,6 +45,7 @@ W_RENDER.home = () => {
       </div>
     </div>
     ${remHomeHTML()}
+    <button class="refhero" data-wguide><span class="ci">${ICON.book}</span><span><b>Міні-довідник</b><small>Wi-Fi і додатки, пульт, чистка, написи на дисплеї</small></span><span class="arr">→</span></button>
     <div class="sec"><h3>Швидкий доступ</h3></div>
     <div class="qgrid">${W_QUICK.map(([k, t, ico]) => `<button class="ctile qtile" data-wquick="${k}"><span class="ci">${ico}</span><b>${t}</b></button>`).join('')}</div>
     <div class="sec"><h3>Пошук по всьому</h3></div>
@@ -69,6 +70,7 @@ W_RENDER.home = () => {
   q.addEventListener('input', runErr);
   $('#wChips', v).onclick = e => { const b = e.target.closest('[data-brand]'); if (!b) return; S.wBrand = b.dataset.brand; save(); $$('#wChips .chip', v).forEach(c => c.classList.toggle('on', c === b)); runErr(); };
   $('#wErrAll', v).onclick = () => { const ids = wSets(S.wBrand); if (ids.length === 1) openCodes(ids[0]); else if (ids.length) openSheet('Коди — ' + wBrandName(S.wBrand), ids.map(setItem).join('')); else openWAllCodes(); };
+  $('[data-wguide]', v).onclick = () => openWGuide();
   $('.qgrid', v).onclick = e => { const b = e.target.closest('[data-wquick]'); if (b) W_QUICK_GO[b.dataset.wquick](); };
   const gq = $('#wgq', v);
   gq.addEventListener('input', () => wSearch(gq.value));
@@ -93,6 +95,24 @@ function openWAllCodes() {
   const have = W_BRANDS.filter(([b]) => wSets(b).length);
   openSheet('Коди помилок кондиціонерів', have.length ? have.map(([b, n]) => `<div class="res-group"><h4>${n}</h4>${wSets(b).map(setItem).join('')}</div>`).join('') : `<div class="wph"><svg viewBox="0 0 100 100">${fanSVG()}</svg>Таблиці кодів ще не додані.</div>`, { full: true });
 }
+/* ---------- міні-довідник WIND ---------- */
+let wgSec = 'wifi', wgBr = '';
+function openWGuide() {
+  const brands = [['', 'Усі']].concat(W_BRANDS.map(b => [b[0], b[1]]));
+  const sh = openSheet('Міні-довідник', `<div class="chips wrap" data-gsec>${W_GUIDE_SECS.map(([k, n]) => `<button class="chip" data-k="${k}">${n}</button>`).join('')}</div>
+    <div class="chips wrap gbr" data-gbr>${brands.map(([k, n]) => `<button class="chip sm" data-k="${k}">${esc(n)}</button>`).join('')}</div><div id="wgList"></div>`, { full: true });
+  const draw = () => {
+    $$('[data-gsec] .chip', sh).forEach(c => c.classList.toggle('on', c.dataset.k === wgSec));
+    $$('[data-gbr] .chip', sh).forEach(c => c.classList.toggle('on', c.dataset.k === wgBr));
+    const list = W_GUIDES.filter(g => g.sec === wgSec && (!wgBr || !g.brand || g.brand === wgBr));
+    $('#wgList', sh).innerHTML = list.map((g, i) => `<div class="acc rcard${i === 0 ? ' open' : ''}"><button class="rh" data-acc><span class="ri">${g.brand ? esc(wBrandName(g.brand).slice(0, 2)) : '★'}</span><span class="rt">${esc(g.t)}<small>${g.brand ? esc(wBrandName(g.brand)) : 'Для всіх брендів'}</small></span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="ab"><div><div class="ai"><div class="kbox"><div class="kt">Коротко</div><ul>${g.k.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="gbody">${g.body}</div>${srcDet(g.src)}</div></div></div></div>`).join('') || '<p class="mute">Для цього бренду в розділі поки нічого — дивіться «Усі».</p>';
+  };
+  $('[data-gsec]', sh).onclick = e => { const b = e.target.closest('[data-k]'); if (b) { wgSec = b.dataset.k; draw(); } };
+  $('[data-gbr]', sh).onclick = e => { const b = e.target.closest('[data-k]'); if (b) { wgBr = b.dataset.k; draw(); } };
+  draw();
+}
+
 function openWDocs() {
   openSheet('Сайти виробників', `<p class="mute" style="font-size:13.5px;margin-top:0">Офіційні сайти: каталоги, інструкції з монтажу, сервісні мануали.</p><div class="links">${W_BRANDS.map(([b, n]) => `<a href="${esc(W_SITES[b])}" target="_blank" rel="noopener">${esc(n)}<span>↗</span></a>`).join('')}${W_SERIES.filter(s => s.src).map(s => `<a href="${esc(s.src)}" target="_blank" rel="noopener">${esc(wBrandName(s.brand) + ' ' + s.name)}<span>джерело ↗</span></a>`).join('')}</div>`);
 }

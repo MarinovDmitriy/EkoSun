@@ -168,7 +168,8 @@ function go(v, push = true) {
   $('#fab').setAttribute('aria-label', v === 'cli' ? 'Додати' : 'Додати позицію');
 }
 function placeInd() {
-  const nav = $('nav.bottom .in'), i = Math.max(0, NAVV.indexOf(cur)), w = nav.clientWidth / 4, ind = $('nav.bottom .ind');
+  const nav = $('nav.bottom .in'); if (!nav) return;
+  const i = Math.max(0, NAVV.indexOf(cur)), w = nav.clientWidth / 4, ind = $('nav.bottom .ind');
   ind.style.transform = `translateX(${i * w + (w - 34) / 2}px)`;
 }
 addEventListener('resize', placeInd);
@@ -182,6 +183,8 @@ function codeScore(c, q) {
   if (ck === k) return 3;
   const a = k.match(/^([A-Z]*)(\d+)$/), b = ck.match(/^([A-Z]*)(\d+)$/);
   if (a && b && (!a[1] || a[1] === b[1]) && +a[2] === +b[2]) return 2;
+  /* коди, що блимають по черзі («C1 21» у Samsung): збіг будь-якої частини */
+  if (a && /\s/.test(c.c) && c.c.split(/\s+/).some(p => codeKey(p) === k)) return 2;
   if (k.length >= 2 && ck.startsWith(k)) return 1;
   return 0;
 }
