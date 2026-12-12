@@ -7,6 +7,15 @@ $('[data-ico="fan"]', deptEl).innerHTML = fanSVG('#9fd6ff', '#3d8bff');
 const paintDept = () => $$('button', deptEl).forEach(b => { b.classList.toggle('on', b.dataset.d === S.dept); b.setAttribute('aria-selected', b.dataset.d === S.dept); });
 function setDept(d, ev) {
   if (d === S.dept) return;
+  const btn = ev && ev.currentTarget ? ev.currentTarget : $(`[data-d="${d}"]`, deptEl);
+  while (stack.length) closeSheet();
+  const apply = () => { S.dept = d; save(); paintDept(); applyTheme(); go(cur === 'ref' && d === 'wind' ? 'home' : cur, false); };
+  if (!morph(btn, apply)) { const m = $('main'); m.classList.remove('swap'); m.offsetHeight; m.classList.add('swap'); }
+  if (navigator.vibrate && navigator.userActivation && navigator.userActivation.isActive) try { navigator.vibrate(12); } catch (e) {}
+}
+$$('button', deptEl).forEach(b => { b.classList.toggle('on', b.dataset.d === S.dept); b.setAttribute('aria-selected', b.dataset.d === S.dept); });
+function setDept(d, ev) {
+  if (d === S.dept) return;
   S.dept = d; save();
   const r = (ev && ev.currentTarget ? ev.currentTarget : $(`[data-d="${d}"]`, deptEl)).getBoundingClientRect();
   const rp = document.createElement('div'); rp.className = 'ripple'; rp.style.left = (r.left + r.width / 2) + 'px'; rp.style.top = (r.top + r.height / 2) + 'px';

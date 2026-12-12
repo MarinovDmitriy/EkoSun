@@ -12,7 +12,7 @@
 @property --line{syntax:'<color>';inherits:true;initial-value:#2a303a}
 @property --sun{syntax:'<color>';inherits:true;initial-value:#ffa62b}
 @property --mute{syntax:'<color>';inherits:true;initial-value:#929aa6}
-body{transition:--lime .7s ease,--lime-t .7s ease,--on-lime .7s ease,--bg .7s ease,--bg2 .7s ease,--card .7s ease,--card2 .7s ease,--line .7s ease,--sun .7s ease,--mute .7s ease,background .7s ease,color .4s}
+/* кольори перемикаються миттєво, а плавність дає View Transition (morph у app.js) — так не перераховується вся сторінка на кожному кадрі */
 :root,body{
   --bg:#0e1013;--bg2:#13161b;--card:#181c22;--card2:#1e232b;--line:#2a303a;--ink:#eef0f3;--mute:#929aa6;
   --lime:#ffcb47;--lime-t:#ffd166;--on-lime:#1d1400;--sun:#ffa62b;--sun2:#ff7a1a;--warn:#ff9b52;--ok:#7ee08a;--cool:#5ab8ff;
@@ -174,3 +174,30 @@ body.wind.light .dept button[data-d=wind].on svg circle:nth-of-type(2){fill:#0b5
 .seg[data-ct] .tdot{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 2px var(--card)}
 .seg[data-ct] button.on .tdot{background:var(--on-lime);box-shadow:none}
 .callrow .btn{white-space:nowrap;font-size:15px;padding:0 10px}
+
+/* джерело даних — згорнуте, дрібне, не муляє очі */
+.srcd{margin:14px 2px 4px;font-size:12.5px;color:var(--mute)}
+.srcd summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;padding:6px 0;font-weight:700}
+.srcd summary::-webkit-details-marker{display:none}
+.srcd summary::after{content:'›';transition:transform .25s;display:inline-block}
+.srcd[open] summary::after{transform:rotate(90deg)}
+.srcd p{margin:4px 0 0;overflow-wrap:anywhere;line-height:1.45}
+/* хрестик у шапці шторки ніколи не стискається */
+.sheet .sh-head>.icon-btn,.sheet .sh-head>button{flex:none}
+.sheet .sh-head h2{min-width:0}
+
+/* ---------- перемикання SUN/WIND і теми: коло, що розходиться від кнопки (GPU) ---------- */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}
+::view-transition-new(root){z-index:2;animation:vtReveal .62s cubic-bezier(.45,0,.15,1) both}
+@keyframes vtReveal{from{clip-path:circle(0 at var(--vx,50%) var(--vy,0))}to{clip-path:circle(150vmax at var(--vx,50%) var(--vy,0))}}
+
+/* поле, що плавно розкривається (нагадування «Інше») */
+.reveal{display:grid;grid-template-rows:0fr;opacity:0;margin:0;transition:grid-template-rows .4s cubic-bezier(.2,.8,.2,1),opacity .3s,margin .4s}
+.reveal>*{min-height:0;overflow:hidden}
+.reveal.on{grid-template-rows:1fr;opacity:1;margin-bottom:12px}
+/* дата поруч із селектом — однакова висота і вигляд */
+.field input[type=date]{-webkit-appearance:none;appearance:none;min-height:48px;width:100%;line-height:1.2}
+input[type=date]{width:100%;min-height:46px;padding:11px 14px;border-radius:var(--r2);border:1px solid var(--line);background:var(--bg2);color:inherit;font:inherit;font-size:16px;outline:none;transition:border-color .2s,box-shadow .2s;color-scheme:dark}
+body.light input[type=date]{color-scheme:light}
+input[type=date]:focus{border-color:var(--lime)}

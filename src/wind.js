@@ -11,6 +11,11 @@ const wSets = b => Object.keys(CODE_SETS).filter(id => CODE_SETS[id].dept === 'w
 const wBrandName = b => (W_BRANDS.find(x => x[0] === b) || ['', b])[1];
 const wModels = () => W_SERIES.flatMap(s => s.models.map(m => Object.assign({ sid: s.id, brand: s.brand, series: s.name, wid: s.id + ':' + m.model }, m)));
 const wModel = wid => wModels().find(m => m.wid === wid);
+/* фото: серія -> IMGS (спільний масив фото), моделі «w:<wid>» -> IMG_OF; своє фото користувача має перевагу */
+PH.wind = `<svg viewBox="0 0 100 100">${fanSVG()}</svg>`;
+{ const at = {}; for (const sid in W_IMG) { at[sid] = IMGS.length; IMGS.push(W_IMG[sid]); } for (const m of wModels()) if (at[m.sid] != null) IMG_OF['w:' + m.wid] = at[m.sid]; }
+function wPhotoModel(id) { const m = wModel(id.slice(2)); if (!m) return null; const s = W_SERIES.find(x => x.id === m.sid) || {}; return { id, _w: true, type: 'wind', model: `${wBrandName(m.brand)} ${m.series} ${m.size}`, src: s.src ? (/\.pdf/i.test(s.src) ? 'каталог виробника (PDF)' : s.src.replace(/^https?:\/\//, '').split('/')[0]) : '' }; }
+const wThumb = m => thumb(wPhotoModel('w:' + m.wid));
 
 const W_QUICK = [
   ['codes', 'Усі коди помилок', QI('<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/>')],
@@ -94,7 +99,7 @@ function openWDocs() {
 
 /* ---------- обладнання WIND ---------- */
 let wgBrand = 'all', wgQ = '', wgSize = 'all';
-const wCard = m => `<div class="mcard" data-wm="${esc(m.wid)}" role="button" tabindex="0"><div class="thumb wthumb"><svg viewBox="0 0 100 100">${fanSVG()}</svg></div>
+const wCard = m => `<div class="mcard" data-wm="${esc(m.wid)}" role="button" tabindex="0"><div class="thumb wthumb">${wThumb(m)}</div>
   <div><div class="nm">${esc(m.series)} ${esc(m.size)}</div><div class="sub">${esc(wBrandName(m.brand))} · ${esc(m.model)}</div>
   <div class="kpis">${[m.kwC ? fmt(m.kwC) + ' кВт' : '', m.ref, m.tmin != null ? 'тепло до ' + m.tmin + ' °C' : '', m.wifi && /вбуд/i.test(m.wifi) ? 'Wi-Fi' : ''].filter(Boolean).map(x => `<span class="badge">${esc(x)}</span>`).join('')}</div></div></div>`;
 W_RENDER.gear = () => {
@@ -125,12 +130,14 @@ function openWModel(wid) {
     ['Обігрів до', m.tmin != null && m.tmin + ' °C'], ['Труби (рідина + газ)', m.pipe], ['Макс. траса', m.lmax && m.lmax + ' м'], ['Макс. перепад висот', m.hmax && m.hmax + ' м'],
     ['Траса без дозаправки', m.lfree && m.lfree + ' м'], ['Дозаправка', m.gpm && m.gpm + ' г/м'], ['Шум внутр. блоку від', m.db && m.db + ' дБ(А)'], ['Wi-Fi', m.wifi]].filter(r => r[1]);
   const sh = openSheet(wBrandName(m.brand) + ' ' + m.series + ' ' + m.size, `
-    <div class="hero"><div class="ph wthumb"><svg viewBox="0 0 100 100">${fanSVG()}</svg></div><div><h3>${esc(wBrandName(m.brand))}</h3><div class="mute" style="font-size:13px;font-weight:700">${esc(m.model)}</div>${s.note ? `<p style="margin:6px 0 0;font-size:14px">${esc(s.note)}</p>` : ''}</div></div>
+    <div class="hero"><button class="ph wthumb" data-photo aria-label="Відкрити фото">${wThumb(m)}<span class="cam">${ICON.cam}</span></button><div><h3>${esc(wBrandName(m.brand))}</h3><div class="mute" style="font-size:13px;font-weight:700">${esc(m.model)}</div>${s.note ? `<p style="margin:6px 0 0;font-size:14px">${esc(s.note)}</p>` : ''}</div></div>
     <table class="spec">${rows.map(([k, val]) => `<tr><td>${k}</td><td>${esc(val)}</td></tr>`).join('')}</table>
     ${m.lfree && m.gpm ? `<button class="btn lime block" style="margin-top:12px" data-wch>Розрахувати дозаправку для цієї моделі</button>` : ''}
     ${s.src ? `<p class="mute" style="font-size:12.5px;margin-top:12px">Джерело: <a href="${esc(s.src)}" target="_blank" rel="noopener">${esc(s.src.replace(/^https?:\/\//, '').slice(0, 60))}</a></p>` : ''}
     <h4 style="margin:16px 0 6px">Мої нотатки</h4><textarea data-mnote="w:${esc(wid)}" placeholder="Нюанси монтажу, що варто пам'ятати…" style="min-height:80px">${esc(S.notes['w:' + wid] || '')}</textarea>`, { full: true });
   const b = $('[data-wch]', sh); if (b) b.onclick = () => WCALC.charge(m);
+  sh.dataset.model = 'w:' + wid;
+  $('[data-photo]', sh).onclick = () => openPhoto('w:' + wid);
 }
 
 /* ---------- розрахунки WIND ---------- */

@@ -9,6 +9,8 @@ const MON = ['січ', 'лют', 'бер', 'кві', 'тра', 'чер', 'лип
 const KIND = { work: 'Роботи', mat: 'Матеріали', eq: 'Обладнання' };
 const getCli = id => S.clients.find(c => c.id === id);
 const remType = id => REM_TYPES.find(t => t[0] === id) || REM_TYPES[REM_TYPES.length - 1];
+/* «Інше» — своя назва задачі */
+const remTitle = r => (r.type === 'other' && r.title) ? r.title : remType(r.type)[1];
 function getPrice() {
   if (!S.price) { S.price = PRICE_TPL.map(([d, k, n, u]) => ({ id: uid() + Math.random().toString(36).slice(2, 4), d, k, n, u, p: null })); save(); }
   return S.price;
@@ -25,7 +27,7 @@ function remLine(r) {
   const c = getCli(r.cid), d = new Date(r.date + 'T00:00'), dt = daysTo(r.date);
   const cls = dt < 0 ? 'late' : dt <= 14 ? 'soon' : '';
   const when = dt < 0 ? `прострочено на ${-dt} ${plural(-dt, 'день', 'дні', 'днів')}` : dt === 0 ? 'сьогодні' : dt === 1 ? 'завтра' : `через ${dt} ${plural(dt, 'день', 'дні', 'днів')}`;
-  return `<button class="remline ${cls}" data-rem="${r.id}"><span class="rd">${d.getDate()}<small>${MON[d.getMonth()]}</small></span><span style="min-width:0"><b>${esc(remType(r.type)[1])}</b><small>${esc(c ? c.name : 'клієнт видалений')} · ${when}</small></span></button>`;
+  return `<button class="remline ${cls}" data-rem="${r.id}"><span class="rd">${d.getDate()}<small>${MON[d.getMonth()]}</small></span><span style="min-width:0"><b>${esc(remTitle(r))}</b><small>${esc(c ? c.name : 'клієнт видалений')} · ${when}</small></span></button>`;
 }
 function remHomeHTML() {
   const list = S.rems.filter(r => daysTo(r.date) <= 21).filter(r => { const d = remType(r.type)[3]; return !d || d === S.dept; }).sort((a, b) => a.date.localeCompare(b.date));
@@ -178,10 +180,10 @@ function openEst(cid, eid, onBack) {
         <div class="ctl"><div class="stepper"><button data-dq="${i}|-1" aria-label="Менше">−</button><input type="number" inputmode="decimal" value="${l.q}" data-q="${i}"><button data-dq="${i}|1" aria-label="Більше">+</button></div><input class="pr" type="number" inputmode="decimal" value="${l.p ?? ''}" placeholder="ціна" data-p="${i}"><button class="x" data-lx="${i}" aria-label="Прибрати">${ICON.close}</button></div></div>`).join('')}`).join('')
         : `<div class="wph" style="margin-top:14px">Порожній кошторис. Додайте позиції з прайсу — ціни підставляться самі.</div>`}
       <div class="addrow"><button class="btn lime" data-fromprice>+ З прайсу</button><button class="btn" data-own>+ Своя</button></div>
-      <button class="morebtn" style="margin-top:10px" data-more>${more ? '▾' : '▸'} Знижка, аванс, примітка</button>
-      <div class="${more ? '' : 'hidden'}" data-mb><div class="row2">${numIn('Знижка', 'data-disc', e.disc || 0, '%')}${numIn('Аванс', 'data-pre', e.pre || 0, 'грн')}</div>
+      <button class="morebtn" style="margin-top:10px" data-more>${more ? '▾' : '▸'} Знижка, передоплата, примітка</button>
+      <div class="${more ? '' : 'hidden'}" data-mb><div class="row2">${numIn('Знижка', 'data-disc', e.disc || 0, '%')}${numIn('Передоплата', 'data-pre', e.pre || 0, 'грн')}</div>
         <div class="field"><label>Примітка в документі</label><textarea data-en style="min-height:70px" placeholder="Гарантія, строки, умови…">${esc(e.note || '')}</textarea></div></div>
-      <div class="est-tot"><div class="r"><span>Сума</span><span data-ts>${money(t.sum)}</span></div>${t.disc ? `<div class="r"><span>Знижка ${e.disc}%</span><span>−${money(t.disc)}</span></div>` : ''}${t.pre ? `<div class="r"><span>Аванс</span><span>−${money(t.pre)}</span></div>` : ''}
+      <div class="est-tot"><div class="r"><span>Сума</span><span data-ts>${money(t.sum)}</span></div>${t.disc ? `<div class="r"><span>Знижка ${e.disc}%</span><span>−${money(t.disc)}</span></div>` : ''}${t.pre ? `<div class="r"><span>Передоплата</span><span>−${money(t.pre)}</span></div>` : ''}
         <div class="big"><span>До сплати</span><b data-td>${money(t.due)}</b></div></div>
       <div class="row3" style="margin-top:12px"><button class="btn lime" data-pdf>PDF</button><button class="btn" data-doc>Word</button><button class="btn" data-share>Надіслати</button></div>
       <button class="btn ghost block" style="margin-top:8px;color:var(--red)" data-edel>Видалити кошторис</button>`;
@@ -257,22 +259,23 @@ function editRem(r, cid, after) {
   const sh = openSheet(isNew ? 'Нове нагадування' : 'Нагадування', `
     ${cid ? '' : `<div class="field"><label>Клієнт</label><select data-c>${S.clients.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.id}" ${c.id === r.cid ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>`}
     <div class="flab">Що зробити</div><div class="chips wrap" data-tp style="margin-bottom:12px">${REM_TYPES.map(([id, n]) => `<button class="chip ${r.type === id ? 'on' : ''}" data-v="${id}">${n}</button>`).join('')}</div>
+    <div class="reveal ${r.type === 'other' ? 'on' : ''}" data-ow><div class="field" style="margin:0"><label>Що саме</label><input type="text" data-ot value="${esc(r.title || '')}" placeholder="Напр. замінити дренажну помпу" maxlength="80"></div></div>
     <div class="row2"><div class="field"><label>Коли</label><input type="date" data-dt value="${r.date}"></div><div class="field"><label>Повторювати</label><select data-rp>${[[0, 'ні'], [6, 'кожні 6 міс'], [12, 'щороку'], [24, 'раз на 2 роки']].map(([v, n]) => `<option value="${v}" ${+r.rep === v ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
     <div class="chips" data-quickd style="margin:-4px 0 12px">${[[1, '+1 міс'], [6, '+6 міс'], [12, '+1 рік']].map(([m, n]) => `<button class="chip" data-m="${m}">${n}</button>`).join('')}</div>
     <div class="field"><label>Примітка</label><input type="text" data-nt value="${esc(r.note || '')}" placeholder="Напр. взяти R32, 2 блоки"></div>
     <button class="btn lime block" data-ok>${isNew ? 'Створити' : 'Зберегти'}</button>
     ${isNew ? '' : `<div class="row2" style="margin-top:8px"><button class="btn" data-done>✓ Виконано</button><button class="btn" data-cal>📅 У календар</button></div><button class="btn ghost block" style="margin-top:8px;color:var(--red)" data-del>Видалити</button>`}`);
-  $('[data-tp]', sh).onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; r.type = b.dataset.v; $$('[data-tp] .chip', sh).forEach(x => x.classList.toggle('on', x === b)); const t = remType(r.type); $('[data-rp]', sh).value = String(t[2]); };
+  $('[data-tp]', sh).onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; r.type = b.dataset.v; $$('[data-tp] .chip', sh).forEach(x => x.classList.toggle('on', x === b)); const t = remType(r.type); $('[data-rp]', sh).value = String(t[2]); const ow = $('[data-ow]', sh); ow.classList.toggle('on', r.type === 'other'); if (r.type === 'other') setTimeout(() => $('[data-ot]', sh).focus(), 250); };
   $('[data-quickd]', sh).onclick = e => { const b = e.target.closest('[data-m]'); if (b) $('[data-dt]', sh).value = addMonths(isoDay(), +b.dataset.m); };
-  const read = () => { const cs = $('[data-c]', sh); if (cs) r.cid = cs.value; r.date = $('[data-dt]', sh).value || isoDay(); r.rep = +$('[data-rp]', sh).value; r.note = $('[data-nt]', sh).value.trim(); };
+  const read = () => { const cs = $('[data-c]', sh); if (cs) r.cid = cs.value; r.date = $('[data-dt]', sh).value || isoDay(); r.rep = +$('[data-rp]', sh).value; r.note = $('[data-nt]', sh).value.trim(); r.title = r.type === 'other' ? $('[data-ot]', sh).value.trim() : ''; };
   const done = msg => { save(); closeSheet(); if (after) after(); if (cur === 'cli') render.cli(); else render[cur](); const o = top(); if (o && o._redraw) o._redraw(); if (msg) toast(msg); };
-  $('[data-ok]', sh).onclick = () => { read(); if (isNew) S.rems.push(r); const cl = getCli(r.cid); if (cl) cl.upd = Date.now(); done(isNew ? 'Нагадування створено' : 'Збережено'); if (isNew) setTimeout(() => calSheet(r), 450); };
+  $('[data-ok]', sh).onclick = () => { read(); if (r.type === 'other' && !r.title) { toast('Напишіть, що саме треба зробити'); $('[data-ot]', sh).focus(); return; } if (isNew) S.rems.push(r); const cl = getCli(r.cid); if (cl) cl.upd = Date.now(); done(isNew ? 'Нагадування створено' : 'Збережено'); if (isNew) setTimeout(() => calSheet(r), 450); };
   const dn = $('[data-done]', sh); if (dn) dn.onclick = () => { read(); if (r.rep) { r.date = addMonths(isoDay(), r.rep); done(`Наступного разу: ${dmy(r.date)}`); } else { S.rems = S.rems.filter(x => x.id !== r.id); done('Виконано'); } };
   const cl = $('[data-cal]', sh); if (cl) cl.onclick = () => { read(); save(); calSheet(r); };
   const dl = $('[data-del]', sh); if (dl) dl.onclick = () => { S.rems = S.rems.filter(x => x.id !== r.id); done('Видалено'); };
 }
 function calSheet(r) {
-  const c = getCli(r.cid) || { name: '' }, title = `${remType(r.type)[1]}: ${c.name}`;
+  const c = getCli(r.cid) || { name: '' }, title = `${remTitle(r)}: ${c.name}`;
   const details = [c.phone, c.addr, r.note].filter(Boolean).join('\n');
   const d0 = r.date.replace(/-/g, ''), d1 = isoDay(new Date(new Date(r.date + 'T00:00').getTime() + 864e5)).replace(/-/g, '');
   const g = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${d0}/${d1}&details=${encodeURIComponent(details)}`;
@@ -295,26 +298,31 @@ async function saveBlob(name, blob) {
 function estDoc(c, e, word) {
   const t = estTotals(e), firm = S.firm || {}, fn = firm.name || 'EkoKlimatPRO';
   const groups = ['eq', 'work', 'mat'].map(k => [k, e.lines.filter(l => (l.k || 'work') === k)]).filter(g => g[1].length);
+  const num = v => fmt(+v || 0, 2);
+  /* підзаголовок групи — лише коли груп кілька: «Роботи» над єдиною групою виглядає зайвим */
   let n = 0;
-  const rows = groups.map(([k, ls]) => `<tr class="g"><td colspan="5">${KIND[k]}</td></tr>${ls.map(l => `<tr><td class="c">${++n}</td><td>${esc(l.n)}</td><td class="c">${fmt(l.q, 2)} ${esc(l.u || 'шт')}</td><td class="r">${money(l.p)}</td><td class="r">${money((+l.q || 0) * (+l.p || 0))}</td></tr>`).join('')}`).join('');
-  return `<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><title>${esc(e.title)} — ${esc(c.name)}</title><style>
-    @page{size:A4;margin:16mm 14mm}body{font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;font-size:12.5px;margin:0}
-    .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #ffb020;padding-bottom:10px;margin-bottom:16px}
-    .fn{font-size:22px;font-weight:800;letter-spacing:-.3px}.fn span{color:#fff;background:#1a1a1a;border-radius:5px;padding:0 5px;margin-left:2px;font-size:16px}
-    .ph{color:#555;font-size:12.5px;text-align:right}h1{font-size:18px;margin:0 0 4px}.meta{color:#555;margin-bottom:14px;line-height:1.6}
-    table{width:100%;border-collapse:collapse}th{background:#f3f3f3;text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.3px;padding:7px 6px;border-bottom:1px solid #ccc}
-    td{padding:7px 6px;border-bottom:1px solid #e3e3e3;vertical-align:top}.c{text-align:center;white-space:nowrap}.r{text-align:right;white-space:nowrap}
-    tr.g td{font-weight:800;background:#fafafa;padding-top:10px;color:#444}
-    .tot{margin-top:14px;margin-left:auto;width:55%}.tot td{border:0;padding:4px 6px;white-space:nowrap}.tot .b td{font-size:16px;font-weight:800;border-top:2px solid #1a1a1a;padding-top:8px}
-    .note{margin-top:18px;padding:10px 12px;background:#f7f7f7;border-left:3px solid #ffb020;white-space:pre-wrap}.ft{margin-top:28px;color:#888;font-size:11px}
+  const rows = groups.map(([k, ls]) => `${groups.length > 1 ? `<tr class="g"><td colspan="6">${KIND[k]}</td></tr>` : ''}${ls.map(l => `<tr><td>${++n}</td><td>${esc(l.n)}</td><td>${esc(l.u || 'шт')}</td><td class="r">${num(l.q)}</td><td class="r">${num(l.p)}</td><td class="r">${num((+l.q || 0) * (+l.p || 0))}</td></tr>`).join('')}`).join('');
+  const sub = [fn, firm.phone].filter(Boolean).map(esc).join(', ');
+  const B = 'border:1px solid #c8c8cc';
+  return `<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><title>Кошторис — ${esc(c.name)}</title><style>
+    @page{size:A4;margin:18mm 15mm}body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:12.5px;margin:0}
+    .top{width:100%;border-collapse:collapse;margin-bottom:18px}.top td{border:0;padding:0;vertical-align:top}
+    h1{font-size:26px;font-weight:700;margin:0 0 3px}.sub{color:#555;font-size:12.5px}.dt{text-align:right;color:#444;font-size:12.5px;padding-top:6px}
+    .meta{margin:0 0 12px;line-height:1.65}.meta span{color:#555}
+    table.t{width:100%;border-collapse:collapse}.t th,.t td{${B};padding:6px 7px;vertical-align:top}
+    .t th{background:#e4e4e7;font-weight:700;text-align:left;font-size:12px}.t th.r,.t td.r{text-align:right;white-space:nowrap}
+    .t tr.g td{background:#eef6e8;font-weight:700}
+    .tot{width:52%;margin:16px 0 0 auto;border-collapse:collapse}.tot td{border:0;padding:3px 0;white-space:nowrap}.tot td.r{text-align:right}
+    .tot .big td{font-size:15px;font-weight:700;padding-top:6px}.tot .sm td{color:#444;font-size:12px}
+    .note{margin-top:18px;padding:9px 11px;background:#f6f6f7;border-left:3px solid #c8c8cc;white-space:pre-wrap}
+    .ft{margin-top:26px;color:#999;font-size:10.5px;text-align:center}
   </style></head><body>
-  <div class="hd"><div class="fn">EkoKlimat<span>PRO</span></div><div class="ph">${esc(fn !== 'EkoKlimatPRO' ? fn : '')}${firm.phone ? `<br>${esc(firm.phone)}` : ''}<br>${dmy(e.date)}</div></div>
-  <h1>${esc(e.title || 'Кошторис')}</h1>
-  <div class="meta">Клієнт: <b>${esc(c.name)}</b>${c.phone ? ` · ${esc(c.phone)}` : ''}${c.addr ? `<br>Адреса: ${esc(c.addr)}` : ''}</div>
-  <table><thead><tr><th class="c">№</th><th>Найменування</th><th class="c">К-сть</th><th class="r">Ціна</th><th class="r">Сума</th></tr></thead><tbody>${rows}</tbody></table>
-  <table class="tot"><tr><td>Сума</td><td class="r">${money(t.sum)}</td></tr>${t.disc ? `<tr><td>Знижка ${e.disc}%</td><td class="r">−${money(t.disc)}</td></tr>` : ''}${t.pre ? `<tr><td>Аванс</td><td class="r">−${money(t.pre)}</td></tr>` : ''}<tr class="b"><td>До сплати</td><td class="r">${money(t.due)}</td></tr></table>
+  <table class="top"><tr><td><h1>Кошторис</h1><div class="sub">${sub}</div></td><td class="dt">${dmy(e.date)}</td></tr></table>
+  <div class="meta">Клієнт: <b>${esc(c.name)}</b>${c.phone ? ` <span>· ${esc(c.phone)}</span>` : ''}${c.addr ? `<br>Адреса: <span>${esc(c.addr)}</span>` : ''}${e.title ? `<br>Об'єкт: <span>${esc(e.title)}</span>` : ''}</div>
+  <table class="t"><thead><tr><th style="width:5%">№</th><th>Найменування</th><th style="width:9%">Од.</th><th class="r" style="width:11%">К-сть</th><th class="r" style="width:13%">Ціна</th><th class="r" style="width:15%">Сума</th></tr></thead><tbody>${rows}</tbody></table>
+  <table class="tot">${t.disc ? `<tr class="sm"><td>Сума</td><td class="r">${money(t.sum)}</td></tr><tr class="sm"><td>Знижка ${fmt(e.disc, 1)}%</td><td class="r">−${money(t.disc)}</td></tr>` : ''}<tr class="big"><td>РАЗОМ</td><td class="r">${money(t.total)}</td></tr>${t.pre ? `<tr class="sm"><td>Передоплата</td><td class="r">${money(t.pre)}</td></tr><tr class="big"><td>До сплати</td><td class="r">${money(t.due)}</td></tr>` : ''}</table>
   ${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}
-  <div class="ft">Кошторис дійсний 14 днів. ${word ? '' : 'Сформовано в EkoKlimat PRO.'}</div></body></html>`;
+  <div class="ft">Кошторис дійсний 14 днів</div></body></html>`;
 }
 const estFile = (c, e) => `koshtorys-${(c.name || 'klient').replace(/[^\wа-яіїєґ'-]+/gi, '_').slice(0, 30)}-${e.date}`;
 function estPrint(c, e) {
@@ -333,7 +341,7 @@ async function estShare(c, e) {
   if (!e.lines.length) { toast('Кошторис порожній'); return; }
   const t = estTotals(e);
   const txt = `${e.title || 'Кошторис'} — ${c.name}\n${dmy(e.date)}\n\n` + e.lines.map((l, i) => `${i + 1}. ${l.n} — ${fmt(l.q, 2)} ${l.u || 'шт'} × ${money(l.p)} = ${money((+l.q || 0) * (+l.p || 0))}`).join('\n')
-    + `\n\nСума: ${money(t.sum)}${t.disc ? `\nЗнижка ${e.disc}%: −${money(t.disc)}` : ''}${t.pre ? `\nАванс: −${money(t.pre)}` : ''}\nДо сплати: ${money(t.due)}${e.note ? '\n\n' + e.note : ''}\n\n${(S.firm || {}).name || 'EkoKlimatPRO'}${(S.firm || {}).phone ? ' · ' + S.firm.phone : ''}`;
+    + `\n\nСума: ${money(t.sum)}${t.disc ? `\nЗнижка ${e.disc}%: −${money(t.disc)}` : ''}${t.pre ? `\nПередоплата: ${money(t.pre)}` : ''}\nДо сплати: ${money(t.due)}${e.note ? '\n\n' + e.note : ''}\n\n${(S.firm || {}).name || 'EkoKlimatPRO'}${(S.firm || {}).phone ? ' · ' + S.firm.phone : ''}`;
   try { if (navigator.share) { await navigator.share({ title: e.title, text: txt }); return; } } catch (err) { if (err && err.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(txt); toast('Текст скопійовано — вставте в Viber/Telegram'); } catch (err) { openSheet('Текст кошторису', `<textarea readonly style="min-height:260px;font-size:13px">${esc(txt)}</textarea>`); }
 }

@@ -67,7 +67,7 @@ function allModels() {
   for (const [id, m] of Object.entries(S.models)) if (!S.hidden.includes(id)) map.set(id, Object.assign({}, m, { user: true }));
   return [...map.values()];
 }
-const getModel = id => allModels().find(m => m.id === id);
+const getModel = id => String(id).startsWith('w:') ? wPhotoModel(id) : allModels().find(m => m.id === id);
 const allCompat = () => [...BASE_COMPAT, ...S.compat];
 
 const F = {
@@ -301,9 +301,8 @@ function codeAcc(sid, c, open) {
 function openCodes(sid, focus) {
   const set = CODE_SETS[sid];
   const sh = openSheet(set.name, `
-    <div class="${set.v ? 'note' : 'warnbox'}" style="margin-bottom:12px;font-size:13.5px">${esc(set.src)}</div>
     <div class="search" style="margin-bottom:12px">${ICON.search}<input type="search" placeholder="Код або слово: F58, BMS, мережа…" data-cq></div>
-    <div data-clist>${set.list.map(c => codeAcc(sid, c, focus === c.c)).join('')}</div>`, { full: true });
+    <div data-clist>${set.list.map(c => codeAcc(sid, c, focus === c.c)).join('')}</div>${srcDet(set.src, !set.v)}`, { full: true });
   $('[data-cq]', sh).addEventListener('input', e => {
     const q = e.target.value.trim().toLowerCase(), k = codeKey(q);
     $$('.acc', sh).forEach(a => { const c = set.list.find(x => sid + ':' + x.c === a.dataset.ck); const ok = !q || codeKey(c.c).includes(k) && k || (c.ua + ' ' + c.en + ' ' + c.why.join(' ')).toLowerCase().includes(q); a.classList.toggle('hidden', !ok); });
@@ -446,7 +445,7 @@ function openModel(id, tab = 'ov') {
     $$('[data-tab]', sh).forEach(b => b.classList.toggle('on', b.dataset.tab === t));
     body.style.animation = 'none'; body.offsetHeight; body.style.animation = 'viewIn .35s cubic-bezier(.2,.8,.2,1)';
     if (t === 'ov') body.innerHTML = modelOverview(m, ser);
-    if (t === 'codes') { const set = CODE_SETS[ser.codes]; body.innerHTML = `<div class="search" style="margin-bottom:10px">${ICON.search}<input type="search" placeholder="Код: F35…" data-mcq></div><div data-mcl>${set.list.map(c => codeAcc(ser.codes, c, false)).join('')}</div><p class="mute" style="font-size:12.5px">${esc(set.src)}</p>`;
+    if (t === 'codes') { const set = CODE_SETS[ser.codes]; body.innerHTML = `<div class="search" style="margin-bottom:10px">${ICON.search}<input type="search" placeholder="Код: F35…" data-mcq></div><div data-mcl>${set.list.map(c => codeAcc(ser.codes, c, false)).join('')}</div>${srcDet(set.src, !set.v)}`;
       $('[data-mcq]', body).oninput = e => { const k = codeKey(e.target.value), q = e.target.value.toLowerCase(); $$('.acc', body).forEach(a => { const c = set.list.find(x => ser.codes + ':' + x.c === a.dataset.ck); a.classList.toggle('hidden', !!q && !(codeKey(c.c).includes(k) && k) && !(c.ua + c.en).toLowerCase().includes(q)); }); }; }
     if (t === 'set') body.innerHTML = settingsHTML(ser.settings, ser.id);
     if (t === 'compat') body.innerHTML = compatHTML(m);
@@ -475,15 +474,15 @@ function modelOverview(m, ser) {
       ${docs && docs.app && docs.app !== '—' ? `<div class="note" style="font-size:13.5px">Додаток для моніторингу і керування: <b>${esc(docs.app)}</b></div>` : ''}
     </div>`;
 }
+const srcDet = (s, warn) => s ? `<details class="srcd"><summary>${warn ? '⚠ Дані неповні · джерело' : 'Джерело даних'}</summary><p>${esc(s)}</p></details>` : '';
 function settingsHTML(sid, serId) {
   const st = SETTINGS[sid];
-  return `<div class="note" style="font-size:13.5px;margin-bottom:12px">${esc(st.src)}</div>
-    <div class="sec" style="margin-top:6px"><h3>Готові рецепти</h3></div>
+  return `<div class="sec" style="margin-top:0"><h3>Готові рецепти</h3></div>
     ${st.recipes.map((r, ri) => { const k = sid + ':' + ri, done = S.recipes[k] || []; return `<div class="acc recipe" data-rk="${esc(k)}"><button data-acc><span class="code" style="min-width:auto">✓ ${done.length}/${r.steps.length}</span><span class="tt">${esc(r.name)}</span>${ICON.chev}</button><div class="ab"><div><div class="ai"><ul>${r.steps.map((s, i) => `<li><input type="checkbox" data-rstep="${esc(k)}|${i}" ${done.includes(i) ? 'checked' : ''}><span><b>${esc(s[0])}</b> → ${esc(s[1])}</span></li>`).join('')}</ul><p class="mute" style="font-size:13.5px">${esc(r.note)}</p></div></div></div></div>`; }).join('')}
     <div class="sec"><h3>Параметри меню</h3></div>
     ${st.groups.map(g => `<div class="acc"><button data-acc><span class="code" style="min-width:auto;font-size:13px">${esc(g.g)}</span><span class="tt">${esc(g.ua)}<small>${g.items.length} параметрів</small></span>${ICON.chev}</button><div class="ab"><div><div class="ai">
       ${g.items.map(p => `<div style="padding:10px 0;border-bottom:1px solid var(--line)" data-pname="${esc(p.p)}"><div style="font-weight:800;font-size:15.5px">${esc(p.p)} ${p.d ? '<span class="badge red">⚠ обережно</span>' : ''}</div><div class="pathline">${esc(p.path)} → ${esc(p.p)}</div><div>${esc(p.ua)}</div><div class="mute" style="font-size:13.5px;margin-top:4px">Варіанти: ${esc(p.opts)}</div><div style="font-size:14px;margin-top:4px"><b style="color:var(--lime-t)">Типово:</b> ${esc(p.val)}</div>${p.warn ? `<div class="warnbox" style="margin-top:6px;font-size:13.5px">${esc(p.warn)}</div>` : ''}</div>`).join('')}
-    </div></div></div></div>`).join('')}`;
+    </div></div></div></div>`).join('')}${srcDet(st.src)}`;
 }
 function compatHTML(m) {
   const rows = allCompat().filter(c => m.type === 'inv' ? c.inv === m.series : c.bat === m.id);
@@ -617,6 +616,7 @@ function cropper(id, img, url) {
 }
 function refreshPhoto(id) {
   const m = getModel(id); if (!m) return;
+  if (m._w) $$(`[data-wm="${CSS.escape(id.slice(2))}"] .thumb`).forEach(t => t.innerHTML = thumb(m));
   $$(`[data-m="${CSS.escape(id)}"] .thumb`).forEach(t => t.innerHTML = thumb(m));
   const msh = stack.find(s => s.dataset.model === id); if (msh) $('[data-photo]', msh).innerHTML = thumb(m) + `<span class="cam">${ICON.cam}</span>`;
   stack.filter(s => s.dataset.photo === id).forEach(s => { const im = $('[data-pz] img', s); if (im && photos.has(id)) { im.src = photos.get(id); im.parentElement.classList.remove('doc'); } });
@@ -1202,7 +1202,15 @@ function applyTheme() {
   document.body.classList.toggle('wind', S.dept === 'wind');
   const mc = $('meta[name=theme-color]'); if (mc) mc.content = S.dept === 'wind' ? (S.theme === 'light' ? '#f0f4f8' : '#0b1017') : (S.theme === 'light' ? '#f7f5ef' : '#0e1013');
 }
-$('#themeBtn').onclick = () => { S.theme = S.theme === 'light' ? 'dark' : 'light'; save(); applyTheme(); };
+/* плавна зміна теми/відділу: знімок старого екрана, новий проявляється колом від кнопки — рахує відеочип, без фризів */
+function morph(el, fn) {
+  const r = el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: 0, width: 0, height: 0 };
+  const de = document.documentElement;
+  de.style.setProperty('--vx', Math.round(r.left + r.width / 2) + 'px'); de.style.setProperty('--vy', Math.round(r.top + r.height / 2) + 'px');
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) { fn(); return false; }
+  document.startViewTransition(fn); return true;
+}
+$('#themeBtn').onclick = e => morph(e.currentTarget, () => { S.theme = S.theme === 'light' ? 'dark' : 'light'; save(); applyTheme(); });
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (VIEWS.includes(h) && h !== cur) go(h, false); });
 
 /* ================= сонце (SVG) ================= */
