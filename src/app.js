@@ -632,7 +632,13 @@ function openCompare(ids) {
   const t = ms[0].type, defs = F[t];
   let diffOnly = false;
   const sh = openSheet('Порівняння', `<label class="toggle" style="margin-bottom:8px"><input type="checkbox" data-diff> Лише відмінності</label><div class="cmp-wrap" data-cw></div>
-    <p class="mute" style="font-size:12.5px;margin-top:10px">▲ — краще значення в рядку. Крапка — критичний параметр. Сіре «—» — немає даних, а не «гірше».</p>`, { full: true });
+    <p class="mute" style="font-size:12.5px;margin-top:10px">▲ — краще значення в рядку. Крапка — критичний параметр. Сіре «—» — немає даних, а не «гірше».</p>
+    <div class="sec"><h3>Обрати для клієнта</h3></div><div class="wz-alts" style="margin-top:0">${ms.map(m => `<button class="chip" data-cpick="${esc(m.id)}">✓ ${esc(brandName(m.brand) + ' ' + m.model)}</button>`).join('')}</div>`, { full: true });
+  sh.addEventListener('click', e => {
+    const b = e.target.closest('[data-cpick]'); if (!b) return; const m = getModel(b.dataset.cpick); if (!m) return;
+    const kp = F[m.type].filter(d => d[5]).map(d => { const s = show(m, d); return s ? `${d[1]}: ${s}` : ''; }).filter(Boolean).slice(0, 5);
+    pickClient(c => addPick(c, { t: 'Обрано з порівняння', dept: 'sun', lines: [`${brandName(m.brand)} ${m.model}`, ...kp, `Порівнювали з: ${ms.filter(x => x !== m).map(x => x.model).join(', ')}`] }));
+  });
   const draw = () => {
     const rows = [...defs.filter(d => d[5]), ...defs.filter(d => !d[5])].map(d => {
       const vals = ms.map(m => val(m, d[0]));
@@ -665,6 +671,7 @@ const CALCS = [
 render.calc = () => {
   const v = $('#v-calc');
   v.innerHTML = `<h1 class="h-title">Розрахунок</h1>
+    <button class="wz-tile" data-calc="sys"><span class="ci"><svg viewBox="0 0 24 24"><path d="M4 6h10M4 12h7M4 18h5"/><path d="m14 15 2.5 2.5L21 12"/></svg></span><span><b>Підбір системи</b><small>Кілька питань → інвертор, АКБ, панелі</small></span><svg class="chev" viewBox="0 0 24 24" style="transform:rotate(-90deg)"><path d="m6 9 6 6 6-6"/></svg></button>
     <div class="cgrid stagger">${CALCS.map(([k, t, s, i]) => `<button class="ctile" data-calc="${k}"><span class="ci">${i}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}</div>
     ${S.calcs.some(c => (c.d || 'sun') === 'sun') ? `<div class="sec"><h3>Збережені розрахунки</h3></div>${S.calcs.map((c, i) => [c, i]).filter(([c]) => (c.d || 'sun') === 'sun').reverse().map(([c, i]) => `<div class="res-item"><span><b>${esc(c.name)}</b><small>${esc(c.sum)} · ${esc(c.date)}</small></span><button class="icon-btn" style="margin-left:auto" data-calcdel="${i}" aria-label="Видалити">${ICON.close}</button></div>`).join('')}` : ''}`;
   stagger(v);
@@ -673,8 +680,9 @@ const sel = (models, cur, attr) => `<select ${attr}>${models.map(m => `<option v
 function numIn(label, attr, value, unit = '', step = 'any') { return `<div class="field"><label>${label}${unit ? ', ' + unit : ''}</label><input type="number" inputmode="decimal" step="${step}" ${attr} value="${value}"></div>`; }
 function saveCalc(name, sum) { const d = new Date(); S.calcs.push({ name, sum, d: S.dept, date: d.toLocaleDateString('uk-UA') }); S.calcs = S.calcs.slice(-30); save(); toast('Розрахунок збережено'); }
 function askSave(sum) {
-  const sh = openSheet('Зберегти розрахунок', `<div class="field"><label>Назва (об'єкт, клієнт)</label><input type="text" data-cn placeholder="Будинок, вул. …"></div><button class="btn lime block" data-cs>Зберегти</button>`);
+  const sh = openSheet('Зберегти розрахунок', `<div class="field"><label>Назва (об'єкт, клієнт)</label><input type="text" data-cn placeholder="Будинок, вул. …"></div><button class="btn lime block" data-cs>Зберегти</button><button class="btn block" style="margin-top:8px" data-ccli>👤 Додати клієнту</button>`);
   $('[data-cs]', sh).onclick = () => { saveCalc($('[data-cn]', sh).value.trim() || 'Розрахунок', sum); closeSheet(); };
+  $('[data-ccli]', sh).onclick = () => { const t = $('[data-cn]', sh).value.trim() || 'Розрахунок'; closeSheet(); pickClient(c => addPick(c, { t, dept: S.dept, lines: [sum] })); };
 }
 const CALC = {};
 CALC.pv = () => {
@@ -700,7 +708,7 @@ CALC.pv = () => {
     $('[data-o="gen"]', sh).textContent = fmt(real * g('y'), 0) + ' кВт·год';
     $('[data-o="dec"]', sh).textContent = fmt(real * REGION.monthly[11] * g('y') / yr, 0) + ' кВт·год';
     $('[data-o="jul"]', sh).textContent = fmt(real * REGION.monthly[6] * g('y') / yr, 0) + ' кВт·год';
-    $('[data-o="f"]', sh).textContent = `${fmt(g('mon'), 0)} × 12 × ${g('cov')}% ÷ ${fmt(g('y'), 0)} = ${fmt(kw, 2)} кВт. Взимку генерація в 4–5 разів менша, ніж улітку — для зимового покриття потрібна мережа або АКБ.`;
+    $('[data-o="f"]', sh).textContent = `${fmt(g('mon'), 0)} × 12 × ${g('cov')}% ÷ ${fmt(g('y'), 0)} = ${fmt(kw, 2)} кВт. Панелей: ${fmt(kw * 1000, 0)} Вт ÷ ${(p && p.f.pmax) || 450} Вт однієї панелі = ${fmt(kw * 1000 / ((p && p.f.pmax) || 450), 1)} → ${n} шт. (вгору). Взимку генерація в 4–5 разів менша, ніж улітку — для зимового покриття потрібна мережа або АКБ.`;
     last = { kw: real, sum: `${fmt(real, 2)} кВт PV, ${n} панелей` };
   };
   sh.addEventListener('input', run); run();
@@ -782,7 +790,7 @@ CALC.str = () => {
       <div class="sub"><div>Voc стрінга на морозі<b data-o="voc">—</b></div><div>Vmp стрінга в спеку<b data-o="vmp">—</b></div><div>Струм панелі / вхід MPPT<b data-o="cur">—</b></div><div>Оптимально<b data-o="opt" style="color:var(--lime-t)">—</b></div></div>
       <div class="formula" data-o="f"></div></div>
     <div class="field"><label>Панель</label>${sel(panels, 'longi-lr7-54hvb-485m', 'data-i="p"')}</div>
-    <div class="field"><label>Інвертор</label>${sel(invs, 'deye-sun-8k-sg05lp1', 'data-i="v"')}</div>
+    <div class="field"><label>Інвертор</label>${sel(invs, 'deye-sun-8k-sg05lp1-eu', 'data-i="v"')}</div>
     <div class="row2">${numIn('Мін. температура повітря', 'data-i="tmin"', REGION.tMin, '°C')}${numIn('Макс. температура комірки', 'data-i="tmax"', REGION.tMaxCell, '°C')}</div>
     <div class="warnbox" style="font-size:13.5px">Voc і коефіцієнт беріть із таблички панелі, якщо модель позначена «звірити». Округлення — тільки вниз.</div>
     <div class="row2" style="margin-top:12px"><button class="btn" data-save>Зберегти</button><span></span></div>`);
@@ -794,18 +802,20 @@ CALC.str = () => {
     const kv = (p.f.kVoc ?? -0.28) / 100, kvmp = (p.f.kPmax ?? -0.35) / 100;
     const vocC = p.f.voc * (1 + kv * (tmin - 25));
     const vmpH = (p.f.vmp || p.f.voc * 0.82) * (1 + kvmp * (tmax - 25));
-    const nmax = Math.floor(v.f.vmax / vocC), nmaxMppt = Math.floor(v.f.mpptMax / ((p.f.vmp || p.f.voc * .82) * (1 + kvmp * (tmin - 25))));
+    /* межа — менше з двох: макс. вхід інвертора і макс. напруга системи самої панелі (1000/1500 В) */
+    const vlim = Math.min(v.f.vmax, p.f.vsys || Infinity), panelLim = vlim < v.f.vmax;
+    const nmax = Math.floor(vlim / vocC), nmaxMppt = Math.floor(v.f.mpptMax / ((p.f.vmp || p.f.voc * .82) * (1 + kvmp * (tmin - 25))));
     const nmin = Math.ceil(Math.max(v.f.mpptMin || 0, v.f.vstart || 0) / vmpH);
     const ip = String(v.f.impp || '').split(/[+/]/).map(num).filter(isFinite);
     const iMppt = ip.length ? Math.min(...ip) : NaN;
     const ok = nmin <= nmax;
     $('[data-o="rng"]', sh).innerHTML = ok ? `${nmin}–${nmax}<small>шт.</small>` : `<span style="color:var(--red)">не підходить</span>`;
-    $('[data-o="voc"]', sh).textContent = `${fmt(vocC, 2)} В × ${nmax} = ${fmt(vocC * nmax, 0)} В (≤ ${v.f.vmax})`;
+    $('[data-o="voc"]', sh).textContent = `${fmt(vocC, 2)} В × ${nmax} = ${fmt(vocC * nmax, 0)} В (≤ ${vlim}${panelLim ? ', межа панелі' : ''})`;
     $('[data-o="vmp"]', sh).textContent = `${fmt(vmpH, 2)} В на панель`;
     $('[data-o="cur"]', sh).innerHTML = isFinite(iMppt) ? `${p.f.imp || p.f.isc} А / ${iMppt} А ${(p.f.imp || p.f.isc) > iMppt ? '<span style="color:var(--warn)">— обмеження струму</span>' : '✓'}` : '—';
     const opt = Math.min(nmax, Math.max(nmin, nmaxMppt));
     $('[data-o="opt"]', sh).textContent = ok ? `${opt} шт. (Vmp у вікні MPPT ${v.f.mpptMin}–${v.f.mpptMax} В)` : '—';
-    $('[data-o="f"]', sh).textContent = `Nmax = ⌊${v.f.vmax} ÷ (${p.f.voc} × (1 ${kv < 0 ? '−' : '+'} ${Math.abs(kv * 100)}% × (${tmin} − 25)))⌋ = ${nmax}. Nmin = ⌈max(MPPT від, старт) ÷ Vmp у спеку⌉ = ${nmin}. Струм вище за вхід MPPT інвертор просто обріже — це не аварія, але частина генерації втрачається.`;
+    $('[data-o="f"]', sh).textContent = `Nmax = ⌊${vlim} ÷ (${p.f.voc} × (1 ${kv < 0 ? '−' : '+'} ${Math.abs(kv * 100)}% × (${tmin} − 25)))⌋ = ${nmax}. Nmin = ⌈max(MPPT від, старт) ÷ Vmp у спеку⌉ = ${nmin}. Струм вище за вхід MPPT інвертор просто обріже — це не аварія, але частина генерації втрачається.`;
     last = { sum: `${p.model}: ${nmin}–${nmax} у стрінгу на ${v.model}` };
   };
   sh.addEventListener('input', run); sh.addEventListener('change', run); run();
@@ -1147,22 +1157,24 @@ function openImport() {
 function openMenu() {
   const hid = S.hidden.length;
   const sh = openSheet('Меню', `
-    <div class="sec" style="margin-top:0"><h3>Синхронізація між пристроями</h3></div>
+    <button class="menu-item gd-mi" data-guide><span class="ci">📖</span><span><b>Як користуватися</b><small>Що є в застосунку і як цим користуватися — простими словами</small></span></button>
+    <button class="menu-item" data-firm><span class="ci">${ICON.edit}</span><span><b>Шапка кошторису</b><small>Назва і телефон у PDF / Word</small></span></button>
+    <div class="sec"><h3>Синхронізація між пристроями</h3></div>
     <button class="menu-item" data-ex="sync"><span class="ci">${ICON.save}</span><span><b>Експорт для синхронізації</b><small>Ваші позиції, фото, сумісність. Без особистих нотаток.</small></span></button>
     <button class="menu-item" data-ex="full"><span class="ci">${ICON.sync}</span><span><b>Повна копія</b><small>Усе, разом з нотатками і прогресом — для свого пристрою.</small></span></button>
     <button class="menu-item" data-im><span class="ci">${ICON.load}</span><span><b>Імпорт</b><small>Додати дані з файлу іншого пристрою</small></span></button>
     <div class="sec"><h3>Інше</h3></div>
     <button class="menu-item" data-docs><span class="ci">${ICON.link}</span><span><b>Документація виробників</b><small>Сайти брендів, даташити, мануали</small></span></button>
     ${hid ? `<button class="menu-item" data-unhide><span class="ci">${ICON.edit}</span><span><b>Сховані позиції (${hid})</b><small>Повернути в каталог</small></span></button>` : ''}
-    <button class="menu-item" data-about><span class="ci">${ICON.info}</span><span><b>Про застосунок</b><small>Джерела даних, версія</small></span></button>
-    <claude-share></claude-share>`);
+    <button class="menu-item" data-about><span class="ci">${ICON.info}</span><span><b>Про застосунок</b><small>Джерела даних, версія</small></span></button>`);
+  $('[data-guide]', sh).onclick = () => { closeSheet(); setTimeout(openGuide, 200); };
   $$('[data-ex]', sh).forEach(b => b.onclick = () => exportFile(b.dataset.ex === 'full'));
   $('[data-im]', sh).onclick = openImport;
   $('[data-docs]', sh).onclick = openDocs;
   const uh = $('[data-unhide]', sh); if (uh) uh.onclick = () => { S.hidden = []; save(); closeSheet(); render[cur](); toast('Усі позиції повернуто'); };
-  $('[data-about]', sh).onclick = () => openSheet('EkoKlimat PRO', `<p>Робочий інструмент <b>EkoKlimatPRO</b>. <b>SUN</b> — сонячні станції: каталог, підбір і порівняння, розрахунки, коди помилок, гайд по налаштуваннях, довідник з курсу. <b>WIND</b> — кондиціонери: коди помилок, моделі, розрахунки. <b>Клієнти</b> — кошториси, прайс і нагадування про сервіс.</p>
+  $('[data-about]', sh).onclick = () => openSheet('EkoKlimat PRO', `<p>Робочий інструмент <b>EkoKlimatPRO</b>. <b>SUN</b> — сонячні станції: каталог, підбір системи і порівняння, розрахунки, коди помилок, гайд по налаштуваннях, довідник з курсу. <b>WIND</b> — кондиціонери: коди помилок, моделі, розрахунки, міні-довідник. <b>Клієнти</b> — кошториси, прайс, нагадування, фото.</p>
     <div class="note" style="font-size:13.5px">Позиції з позначкою «✓ за даташитом» звірені з офіційними даташитами виробників (грудень 2026). «Звірити» — дані орієнтовні або неповні, перед розрахунком перевірте табличку чи даташит.</div>
-    <p class="mute" style="font-size:13.5px">Коди помилок — з таблиць офіційних мануалів Deye, FoxESS, LuxPower, Huawei і Solis (джерело вказане в кожному наборі). Генерація для регіону — орієнтовна. Дані зберігаються лише в цьому браузері; для перенесення використовуйте експорт.</p><p class="mute" style="font-size:12.5px">Версія 1.0</p>`);
+    <p class="mute" style="font-size:13.5px">Коди помилок — з таблиць офіційних мануалів (джерело вказане в кожному наборі). Генерація для регіону — орієнтовна. Дані зберігаються лише на цьому пристрої; для перенесення використовуйте експорт.</p><p class="mute" style="font-size:12.5px">Версія ${GUIDE_VER + 1}.0</p>`);
 }
 
 /* ================= загальні обробники ================= */

@@ -131,6 +131,10 @@ function openClient(id) {
           <div class="hidden" data-eqf><div class="chips" data-eqt style="margin:10px 0 8px"><button class="chip ${S.dept === 'sun' ? 'on' : ''}" data-d="sun">☀️ SUN</button><button class="chip ${S.dept === 'wind' ? 'on' : ''}" data-d="wind">❄️ WIND</button></div>
           <input type="text" data-eqn placeholder="${S.dept === 'wind' ? 'Midea Breezeless 12' : 'Deye SUN-10K-SG04LP3 + 2×АКБ'}">
           <div style="display:flex;gap:8px;margin-top:8px"><input type="date" data-eqd value="${isoDay()}" style="flex:1"><button class="btn lime" data-eqadd>Додати</button></div></div>
+          <div class="sec"><h3>Підбір / побажання</h3></div>
+          ${(c.picks || []).map((p, i) => `<div class="pick"><div class="pk-h"><span class="tg"><i class="${p.dept === 'wind' ? 'w' : 's'}">${p.dept === 'wind' ? 'WIND' : 'SUN'}</i></span><span style="min-width:0;flex:1"><b>${esc(p.t)}</b><small>${dmy(p.date)}</small></span><button class="icon-btn" style="width:34px;height:34px" data-pkdel="${i}" aria-label="Прибрати">${ICON.close}</button></div>
+            <ul>${(p.lines || []).map(l => `<li>${esc(l)}</li>`).join('')}</ul>${p.cv ? `<button class="btn sm" data-pkshow="${i}">🖥 Показати клієнту</button>` : ''}</div>`).join('') || '<p class="mute" style="font-size:13.5px;margin:0 2px 8px">Сюди потрапляє «Підбір системи», обране з порівняння і збережені розрахунки (кнопка «👤 Додати клієнту»).</p>'}
+          <textarea data-cwish placeholder="Побажання клієнта: що важливо, бюджет, де ставити…" style="min-height:70px">${esc(c.wish || '')}</textarea>
           <div class="sec"><h3>Нотатки</h3></div>
           <textarea data-cnoteall placeholder="Доступ, ключі, де щиток, побажання…">${esc(c.note || '')}</textarea>`;
         let eqT = S.dept;
@@ -138,7 +142,12 @@ function openClient(id) {
         $('[data-eqt]', box).onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; eqT = b.dataset.d; $$('[data-eqt] .chip', box).forEach(x => x.classList.toggle('on', x === b)); };
         $('[data-cedit]', box).onclick = () => editClient(c, () => { sh.querySelector('.sh-head h2').textContent = c.name; draw(); });
         $('[data-eqadd]', box).onclick = () => { const t = $('[data-eqn]', box).value.trim(); if (!t) { toast('Опишіть обладнання'); return; } c.eq.push({ t: eqT, txt: t, date: $('[data-eqd]', box).value }); c.upd = Date.now(); save(); inner(); };
-        box.onclick = e => { const d = e.target.closest('[data-eqdel]'); if (d) { c.eq.splice(+d.dataset.eqdel, 1); save(); inner(); } };
+        box.onclick = e => {
+          const d = e.target.closest('[data-eqdel]'); if (d) { c.eq.splice(+d.dataset.eqdel, 1); save(); inner(); return; }
+          const pd = e.target.closest('[data-pkdel]'); if (pd) { const p = c.picks[+pd.dataset.pkdel]; confirmBox(`Прибрати «${p.t}» від ${dmy(p.date)}?`, 'Прибрати', () => { c.picks.splice(+pd.dataset.pkdel, 1); c.upd = Date.now(); save(); inner(); }); return; }
+          const ps = e.target.closest('[data-pkshow]'); if (ps) openClientView(c.picks[+ps.dataset.pkshow].cv);
+        };
+        $('[data-cwish]', box).oninput = e => { c.wish = e.target.value; c.upd = Date.now(); save(); };
         $('[data-cnoteall]', box).oninput = e => { c.note = e.target.value; c.upd = Date.now(); save(); };
       } else if (cTab === 'est') {
         box.innerHTML = (c.ests.length ? c.ests.map(e => { const t = estTotals(e); return `<button class="cli" data-est="${e.id}"><span class="av">₴</span><span style="min-width:0"><b>${esc(e.title || 'Кошторис')}</b><small>${dmy(e.date)} · ${e.lines.length} ${plural(e.lines.length, 'позиція', 'позиції', 'позицій')}</small></span><span style="margin-left:auto;font-weight:800;white-space:nowrap">${money(t.due)}</span></button>`; }).join('')

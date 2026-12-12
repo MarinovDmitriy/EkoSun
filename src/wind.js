@@ -103,8 +103,12 @@ function openWGuide() {
     <div class="chips wrap gbr" data-gbr>${brands.map(([k, n]) => `<button class="chip sm" data-k="${k}">${esc(n)}</button>`).join('')}</div><div id="wgList"></div>`, { full: true });
   const draw = () => {
     $$('[data-gsec] .chip', sh).forEach(c => c.classList.toggle('on', c.dataset.k === wgSec));
-    $$('[data-gbr] .chip', sh).forEach(c => c.classList.toggle('on', c.dataset.k === wgBr));
-    const list = W_GUIDES.filter(g => g.sec === wgSec && (!wgBr || !g.brand || g.brand === wgBr));
+    /* фільтр бренду — лише там, де картки справді різні для брендів */
+    const has = new Set(W_GUIDES.filter(g => g.sec === wgSec && g.brand).map(g => g.brand));
+    $('[data-gbr]', sh).classList.toggle('hidden', has.size < 2);
+    if (wgBr && !has.has(wgBr)) wgBr = '';
+    $$('[data-gbr] .chip', sh).forEach(c => { c.classList.toggle('hidden', !!c.dataset.k && !has.has(c.dataset.k)); c.classList.toggle('on', c.dataset.k === wgBr); });
+    const list = W_GUIDES.filter(g => g.sec === wgSec && (!wgBr || !g.brand || g.brand === wgBr)).sort((a, b) => (a.brand ? 1 : 0) - (b.brand ? 1 : 0));
     $('#wgList', sh).innerHTML = list.map((g, i) => `<div class="acc rcard${i === 0 ? ' open' : ''}"><button class="rh" data-acc><span class="ri">${g.brand ? esc(wBrandName(g.brand).slice(0, 2)) : '★'}</span><span class="rt">${esc(g.t)}<small>${g.brand ? esc(wBrandName(g.brand)) : 'Для всіх брендів'}</small></span><svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="ab"><div><div class="ai"><div class="kbox"><div class="kt">Коротко</div><ul>${g.k.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="gbody">${g.body}</div>${srcDet(g.src)}</div></div></div></div>`).join('') || '<p class="mute">Для цього бренду в розділі поки нічого — дивіться «Усі».</p>';
   };
