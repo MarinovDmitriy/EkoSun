@@ -37,4 +37,9 @@ setTimeout(() => { if (!stack.length) guideOnStart(); }, 3300);
 idbOpen().then(db => { idb = db; return idbAll(); }).then(() => { if (photos.size) render[cur](); });
 /* офлайн і встановлення іконкою — лише на справжньому сайті (GitHub Pages), не в артефакті */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' && !/claude\.ai|claudeusercontent/.test(location.host))) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* фото товарів (~1 МБ) — у кеш одразу, щоб каталог мав фото і без інтернету */
+if ('caches' in window && location.protocol === 'https:' && !/claude\.ai|claudeusercontent/.test(location.host)) {
+  const warm = () => caches.open('ekoklimat-v1').then(async c => { const fs = [...new Set(Object.values(PHOTO).map(p => p.f))]; for (const f of fs) if (!(await c.match(f))) { try { const r = await fetch(f); if (r.ok) await c.put(f, r); } catch (e) { return; } } }).catch(() => {});
+  (window.requestIdleCallback || (f => setTimeout(f, 4000)))(warm);
+}
 if (window.claude && claude.use) claude.use('downloads').then(d => { downloads = d; }).catch(() => {});

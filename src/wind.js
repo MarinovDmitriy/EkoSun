@@ -11,10 +11,9 @@ const wSets = b => Object.keys(CODE_SETS).filter(id => CODE_SETS[id].dept === 'w
 const wBrandName = b => (W_BRANDS.find(x => x[0] === b) || ['', b])[1];
 const wModels = () => W_SERIES.flatMap(s => s.models.map(m => Object.assign({ sid: s.id, brand: s.brand, series: s.name, wid: s.id + ':' + m.model }, m)));
 const wModel = wid => wModels().find(m => m.wid === wid);
-/* фото: серія -> IMGS (спільний масив фото), моделі «w:<wid>» -> IMG_OF; своє фото користувача має перевагу */
+/* фото кондиціонерів — PHOTO["w:<серія>"] (data_photos.js); своє фото — як у SUN */
 PH.wind = `<svg viewBox="0 0 100 100">${fanSVG()}</svg>`;
-{ const at = {}; for (const sid in W_IMG) { at[sid] = IMGS.length; IMGS.push(W_IMG[sid]); } for (const m of wModels()) if (at[m.sid] != null) IMG_OF['w:' + m.wid] = at[m.sid]; }
-function wPhotoModel(id) { const m = wModel(id.slice(2)); if (!m) return null; const s = W_SERIES.find(x => x.id === m.sid) || {}; return { id, _w: true, type: 'wind', model: `${wBrandName(m.brand)} ${m.series} ${m.size}`, src: s.src ? (/\.pdf/i.test(s.src) ? 'каталог виробника (PDF)' : s.src.replace(/^https?:\/\//, '').split('/')[0]) : '' }; }
+function wPhotoModel(id) { const m = wModel(id.slice(2)); if (!m) return null; const s = W_SERIES.find(x => x.id === m.sid) || {}; return { id, _w: true, sid: m.sid, type: 'wind', model: `${wBrandName(m.brand)} ${m.series} ${m.size}`, src: s.src ? (/\.pdf/i.test(s.src) ? 'каталог виробника (PDF)' : s.src.replace(/^https?:\/\//, '').split('/')[0]) : '' }; }
 const wThumb = m => thumb(wPhotoModel('w:' + m.wid));
 
 const W_QUICK = [
@@ -139,7 +138,7 @@ W_RENDER.gear = () => {
     const list = all.filter(m => (wgBrand === 'all' || m.brand === wgBrand) && (wgSize === 'all' || m.size === wgSize) && (!n || norm(m.model + m.series + wBrandName(m.brand) + m.size).includes(n)));
     $('#wglist', v).innerHTML = !all.length
       ? `<div class="wph"><svg viewBox="0 0 100 100">${fanSVG()}</svg><b style="color:var(--ink)">Каталог наповнюється</b>Моделі Samsung, Midea, AUX, Cooper&Hunter і Bosch додаються з даташитів виробників.</div>`
-      : list.length ? `<div class="mlist stagger">${list.map(wCard).join('')}</div>` : '<div class="empty">Нічого не знайдено</div>';
+      : list.length ? `<div class="mlist mgrid stagger">${list.map(wCard).join('')}</div>` : '<div class="empty">Нічого не знайдено</div>';
     stagger(v);
   };
   $('#wfq', v).addEventListener('input', e => { wgQ = e.target.value; draw(); });

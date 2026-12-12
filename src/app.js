@@ -114,7 +114,10 @@ function kpis(m) {
   if (m.type === 'pv') { if (f.pmax) out.push(f.pmax + ' Вт'); if (f.voc) out.push('Voc ' + f.voc); if (f.eff) out.push(f.eff + ' %'); }
   return out;
 }
-const thumb = m => photos.has(m.id) ? `<img alt="" src="${photos.get(m.id)}">` : IMG_OF[m.id] != null ? `<img alt="" class="doc" src="${IMGS[IMG_OF[m.id]]}">` : PH[m.type];
+/* фото товару: своє → фото з сайту/даташиту виробника (img/p, PHOTO) → стара вирізка з PDF → іконка */
+const photoOf = m => m ? (PHOTO[m.id] || (m.series && PHOTO['S:' + m.series]) || (m._w && PHOTO['w:' + m.sid]) || null) : null;
+const docSrc = m => { const p = photoOf(m); return p ? p.f : IMG_OF[m.id] != null ? IMGS[IMG_OF[m.id]] : ''; };
+const thumb = m => photos.has(m.id) ? `<img alt="" src="${photos.get(m.id)}">` : docSrc(m) ? `<img alt="" class="doc" loading="lazy" decoding="async" src="${docSrc(m)}">` : PH[m.type];
 
 /* ================= тост, шторки ================= */
 let toastT;
@@ -384,7 +387,7 @@ render.gear = () => {
       && (!q || (m.model + brandName(m.brand)).toLowerCase().replace(/\s+/g, '').includes(q) || (/^\d+([.,]\d+)?k?(вт|w)?$/.test(qn) && String(m.f.acKw || m.f.kwh || '') === String(parseFloat(qn)))));
     list.sort((a, b) => (KIND_ORD[a.hybrid] ?? 3) - (KIND_ORD[b.hybrid] ?? 3) || BRAND_ORD(a.brand) - BRAND_ORD(b.brand) || brandName(a.brand).localeCompare(brandName(b.brand)) || ((a.f.acKw || a.f.kwh || a.f.pmax || 0) - (b.f.acKw || b.f.kwh || b.f.pmax || 0)));
     $('#glist', v).innerHTML = `<p class="mute" style="font-size:13px;margin:4px 2px 10px">${list.length} ${plural(list.length, 'модель', 'моделі', 'моделей')}${list.length > 1 ? ' · кружечок праворуч — додати до порівняння' : ''}</p>
-      <div class="mlist stagger">${list.map(mCard).join('') || '<div class="empty">Нічого не знайдено.<br>Спробуйте зняти фільтри або змінити запит.</div>'}</div>`;
+      <div class="mlist mgrid stagger">${list.map(mCard).join('') || '<div class="empty">Нічого не знайдено.<br>Спробуйте зняти фільтри або змінити запит.</div>'}</div>`;
     stagger(v);
   };
   draw(); segPill($('#gSeg', v));
@@ -567,9 +570,9 @@ function editModel(id) {
 /* ---------- перегляд фото ---------- */
 function openPhoto(id) {
   const m = getModel(id); if (!m) return;
-  const own = photos.has(id), doc = IMG_OF[id] != null, src = own ? photos.get(id) : doc ? IMGS[IMG_OF[id]] : '';
+  const own = photos.has(id), dsrc = docSrc(m), doc = !!dsrc, src = own ? photos.get(id) : dsrc, pn = (photoOf(m) || {}).n;
   const sh = openSheet(m.model, `${src ? `<div class="pview ${own ? '' : 'doc'}" data-pz><img alt="${esc(m.model)}" src="${src}"></div>
-      <p class="mute" style="font-size:13px;margin:8px 2px 12px">${own ? 'Ваше фото.' : `Зображення з документації виробника${m.src ? ': ' + esc(String(m.src).split(' — ')[0]) : ''}.`} Торкніться фото, щоб збільшити.</p>`
+      <p class="mute" style="font-size:13px;margin:8px 2px 12px">${own ? 'Ваше фото.' : photoOf(m) ? `Фото з сайту або даташиту виробника.${pn ? ' ' + esc(pn) : ''}` : `Зображення з документації виробника${m.src ? ': ' + esc(String(m.src).split(' — ')[0]) : ''}.`} Торкніться фото, щоб збільшити.</p>`
     : `<div class="empty" style="margin-bottom:12px">Для цієї моделі в документації немає фото.<br>Можна додати своє — з телефона або зі скриншота сайту.</div>`}
     <button class="btn lime block" data-pnew>${src ? 'Замінити фото' : 'Додати фото'}</button>
     ${own ? `<button class="btn block" style="margin-top:8px" data-pback>${doc ? 'Повернути фото з документації' : 'Прибрати моє фото'}</button>` : ''}`, { full: !!src });

@@ -314,3 +314,30 @@ details.hint .hb p{margin:6px 0}details.hint .hb ol,details.hint .hb ul{margin:6
 .gd-mi{border-color:color-mix(in srgb,var(--lime) 45%,var(--line))}
 .gd-start{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:8px}
 .gd-start li{padding:12px 14px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15px;line-height:1.4;animation:viewIn .45s both}.wz-ap{grid-template-columns:28px minmax(0,1fr) 64px auto;gap:6px;padding:8px}.wz-ap.own{grid-template-columns:28px minmax(0,1fr) 64px auto 20px}.wz-an{overflow-wrap:normal;word-break:normal;hyphens:manual;font-size:13.5px}.wz-w input{padding:7px 22px 7px 7px}.wz-w i{right:6px;font-size:11px}.wz-qty button{width:28px}.wz-qty b{min-width:18px}
+
+/* ===== Картки товарів: фото зверху, 2 в ряд (2026-12-13) ===== */
+.mgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mgrid .mcard{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden;position:relative}
+.mgrid .mcard .thumb{position:relative;width:100%;height:auto;aspect-ratio:1/1;border-radius:0;background:#fff;border-bottom:1px solid var(--line)}
+.mgrid .mcard .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:10px;background:#fff}
+.mgrid .mcard .thumb img.doc{padding:10px;background:#fff}
+.mgrid .mcard .thumb svg{width:56px;height:56px;opacity:.55}
+.mgrid .mcard .thumb:has(svg){background:var(--card2)}
+.mgrid .mcard>div:nth-child(2){padding:10px 11px 12px;display:flex;flex-direction:column;min-height:0;flex:1}
+.mgrid .mcard .nm{font-size:14px}
+.mgrid .mcard .sub{font-size:12px}
+.mgrid .mcard .kpis{gap:4px;margin-top:7px}
+.mgrid .mcard .kpis .badge{font-size:11px;padding:3px 7px}
+.mgrid .cmp-tog{position:absolute;top:8px;right:8px;width:34px;height:34px;background:rgba(255,255,255,.88);border-color:rgba(0,0,0,.14);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.mgrid .cmp-tog svg{stroke:#222}
+.mgrid .mcard.sel .cmp-tog svg{stroke:var(--on-lime)}
+.mgrid .mcard .thumb img{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.mgrid .mcard:active .thumb img{transform:scale(1.04)}
+@media (max-width:339px){.mgrid{grid-template-columns:minmax(0,1fr)}}
+/* фото в картці моделі — велике, на всю ширину */
+.hero{grid-template-columns:minmax(0,1fr)}
+.hero .ph{width:100%;height:auto;aspect-ratio:4/3;max-height:300px;background:#fff}
+.hero .ph img,.hero .ph img.doc{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:12px;background:#fff}
+.hero .ph:has(svg:not(.cam svg)){background:var(--card)}
+.wthumb img,.wthumb img.doc{object-fit:contain}
+.pview.doc,.pview.doc img{background:#fff}
