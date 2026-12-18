@@ -99,12 +99,14 @@ function wzCalc(st) {
     const r = wzStrRange(p, inv);
     let strTxt = '';
     if (r) {
+      if (r.nmin > r.nmax) warn.push(`Панель ${p.model} не підходить до цього інвертора за напругою: мінімум ${r.nmin}, максимум ${r.nmax} у стрінгу.`);
       if (n < r.nmin) { strTxt = `1 стрінг: мінімум ${r.nmin} шт. для старту MPPT`; warn.push(`Для старту MPPT потрібно щонайменше ${r.nmin} панелей у стрінгу — додано до ${r.nmin}.`); n = r.nmin; }
       else if (n <= r.nmax) strTxt = `1 стрінг по ${n} шт.`;
       else {
         const k = Math.ceil(n / r.nmax), per = Math.ceil(n / k);
         if (per * k !== n) { why.push(`Округлено до ${per * k} панелей, щоб стрінги були однакові (${k} × ${per}).`); n = per * k; }
         strTxt = `${k} стрінги по ${per} шт.`;
+        if (per < r.nmin) warn.push(`У стрінгу ${per} шт. — менше за мінімум ${r.nmin} для старту MPPT. Додайте панелей або змініть розклад.`);
         const slots = String(inv.f.strings || '').split(/[+/]/).map(num).filter(isFinite).reduce((a, b) => a + b, 0) || inv.f.mppt || 0;
         if (slots && k > slots) warn.push(`Стрінгів ${k}, а входів у інвертора ${slots} — потрібен інший розклад.`);
       }

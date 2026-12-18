@@ -192,12 +192,12 @@ function openEst(cid, eid, onBack) {
       <button class="morebtn" style="margin-top:10px" data-more>${more ? '▾' : '▸'} Знижка, передоплата, примітка</button>
       <div class="${more ? '' : 'hidden'}" data-mb><div class="row2">${numIn('Знижка', 'data-disc', e.disc || 0, '%')}${numIn('Передоплата', 'data-pre', e.pre || 0, 'грн')}</div>
         <div class="field"><label>Примітка в документі</label><textarea data-en style="min-height:70px" placeholder="Гарантія, строки, умови…">${esc(e.note || '')}</textarea></div></div>
-      <div class="est-tot"><div class="r"><span>Сума</span><span data-ts>${money(t.sum)}</span></div>${t.disc ? `<div class="r"><span>Знижка ${e.disc}%</span><span>−${money(t.disc)}</span></div>` : ''}${t.pre ? `<div class="r"><span>Передоплата</span><span>−${money(t.pre)}</span></div>` : ''}
-        <div class="big"><span>До сплати</span><b data-td>${money(t.due)}</b></div></div>
+      <div class="est-tot"><div class="r"><span>Сума</span><span data-ts>${money(t.sum)}</span></div>${t.disc ? `<div class="r"><span>Знижка ${e.disc}%</span><span data-tdisc>−${money(t.disc)}</span></div>` : ''}${t.pre ? `<div class="r"><span>Передоплата</span><span>−${money(t.pre)}</span></div>` : ''}
+        <div class="big"><span data-tdl>${t.due < 0 ? 'Переплата' : 'До сплати'}</span><b data-td>${money(Math.abs(t.due))}</b></div></div>
       <button class="btn lime block" style="margin-top:12px" data-export>📄 PDF / Word / Надіслати</button>
       <button class="btn ghost block" style="margin-top:8px;color:var(--red)" data-edel>Видалити кошторис</button>`;
   };
-  const upTot = () => { const t = estTotals(e); $('[data-ts]', sh).textContent = money(t.sum); $('[data-td]', sh).textContent = money(t.due); };
+  const upTot = () => { const t = estTotals(e), q = s => $(s, sh); q('[data-ts]').textContent = money(t.sum); q('[data-td]').textContent = money(Math.abs(t.due)); q('[data-tdl]').textContent = t.due < 0 ? 'Переплата' : 'До сплати'; if (q('[data-tdisc]')) q('[data-tdisc]').textContent = '−' + money(t.disc); };
   sh.addEventListener('input', ev => {
     const x = ev.target;
     if (x.matches('[data-et]')) e.title = x.value; else if (x.matches('[data-ed]')) e.date = x.value; else if (x.matches('[data-en]')) e.note = x.value;
@@ -329,7 +329,7 @@ function estDoc(c, e, word) {
   const sub = [fn, firm.phone].filter(Boolean).map(esc).join(', ');
   const meta = [`Клієнт: <b>${esc(c.name)}</b>${o.phone && c.phone ? ` <span>· ${esc(c.phone)}</span>` : ''}`, o.addr && c.addr ? `Адреса: <span>${esc(c.addr)}</span>` : '', o.obj && e.title ? `Об'єкт: <span>${esc(e.title)}</span>` : ''].filter(Boolean).join('<br>');
   const showD = o.disc && t.disc, showP = o.pre && t.pre;
-  const tot = `${showD ? `<tr class="sm"><td>Сума</td><td class="r">${money(t.sum)}</td></tr><tr class="sm"><td>Знижка ${fmt(e.disc, 1)}%</td><td class="r">−${money(t.disc)}</td></tr>` : ''}<tr class="big"><td>РАЗОМ</td><td class="r">${money(t.total)}</td></tr>${showP ? `<tr class="sm"><td>Передоплата</td><td class="r">${money(t.pre)}</td></tr><tr class="big"><td>До сплати</td><td class="r">${money(t.due)}</td></tr>` : ''}`;
+  const tot = `${showD ? `<tr class="sm"><td>Сума</td><td class="r">${money(t.sum)}</td></tr><tr class="sm"><td>Знижка ${fmt(e.disc, 1)}%</td><td class="r">−${money(t.disc)}</td></tr>` : ''}<tr class="big"><td>РАЗОМ</td><td class="r">${money(t.total)}</td></tr>${showP ? `<tr class="sm"><td>Передоплата</td><td class="r">${money(t.pre)}</td></tr><tr class="big"><td>${t.due < 0 ? 'Переплата' : 'До сплати'}</td><td class="r">${money(Math.abs(t.due))}</td></tr>` : ''}`;
   const B = 'border:1px solid #c8c8cc';
   return `<!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><title>Кошторис — ${esc(c.name)}</title><style>
     @page{size:A4;margin:18mm 15mm}body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:12.5px;margin:0}
@@ -370,7 +370,7 @@ async function estShare(c, e) {
   if (o.addr && c.addr) L.push('Адреса: ' + c.addr); if (o.obj && e.title) L.push("Об'єкт: " + e.title);
   L.push(''); e.lines.forEach((l, i) => L.push(`${i + 1}. ${l.n} — ${fmt(l.q, 2)} ${l.u || 'шт'} × ${money(l.p)} = ${money((+l.q || 0) * (+l.p || 0))}`));
   L.push(''); if (o.disc && t.disc) L.push(`Сума: ${money(t.sum)}`, `Знижка ${e.disc}%: −${money(t.disc)}`);
-  L.push(`Разом: ${money(t.total)}`); if (o.pre && t.pre) L.push(`Передоплата: ${money(t.pre)}`, `До сплати: ${money(t.due)}`);
+  L.push(`Разом: ${money(t.total)}`); if (o.pre && t.pre) L.push(`Передоплата: ${money(t.pre)}`, t.due < 0 ? `Переплата: ${money(-t.due)}` : `До сплати: ${money(t.due)}`);
   if (o.note && e.note) L.push('', e.note);
   L.push('', (f.name || 'EkoKlimatPRO') + (f.phone ? ' · ' + f.phone : ''));
   const txt = L.join('\n');

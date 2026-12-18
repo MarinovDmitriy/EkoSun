@@ -202,7 +202,7 @@ WCALC.power = () => {
     $('[data-o="btu"]', sh).textContent = fmt(kw * 3412, 0);
     $('[data-o="cls"]', sh).textContent = pick[1] >= kw * 0.95 ? `${pick[0]} (${fmt(pick[1])} кВт)` : 'мульти або 2 блоки';
     $$('[data-cls]', sh).forEach(x => x.classList.toggle('on', x.dataset.cls === pick[0]));
-    last = `${fmt(A, 0)} м² → ${fmt(kw)} кВт, клас ${pick[0]}`;
+    last = `${fmt(A, 0)} м² → ${fmt(kw)} кВт, ${pick[1] >= kw * 0.95 ? 'клас ' + pick[0] : 'мульти або 2 блоки'}`;
   };
   sh.addEventListener('input', run); run();
   $('[data-sv]', sh).onclick = () => askSave(last);

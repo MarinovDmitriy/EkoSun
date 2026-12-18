@@ -716,7 +716,7 @@ CALC.pv = () => {
   };
   sh.addEventListener('input', run); run();
   $('[data-save]', sh).onclick = () => askSave(last.sum);
-  $('[data-pick]', sh).onclick = () => suggest({ type: 'inv', pvKw: last.kw * 0.8, title: `Інвертор під ${fmt(last.kw, 1)} кВт панелей` });
+  $('[data-pick]', sh).onclick = () => suggest({ type: 'inv', pvKw: last.kw, title: `Інвертор під ${fmt(last.kw, 1)} кВт панелей` });
 };
 const APPL = [['Холодильник', 150, 4.5], ['Кондиціонер', 1500, 3], ['Насос (з двигуном)', 1100, 2.5], ['Чайник', 2000, 1], ['Пральна машина', 800, 2.5], ['Мікрохвильова піч', 1000, 1], ['Компресор', 1200, 3], ['Пилосос', 1500, 1.7], ['Електроплита', 2000, 1], ['Електродриль', 700, 1.7], ['Освітлення', 200, 1], ['Роутер, ТВ, ноутбук', 250, 1], ['Насос котла', 100, 3], ['Бойлер', 2000, 1]];
 CALC.inv = () => {
@@ -825,16 +825,19 @@ CALC.str = () => {
   $('[data-save]', sh).onclick = () => askSave(last.sum);
 };
 const STD = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150];
+/* тривало допустимий струм, А (ПУЕ, табл. 1.3.4 мідь / 1.3.5 алюміній): одножильні в трубі — 2 (DC, 1 фаза) або 3 (3 фази) */
+const AMP = { cu2: { 1.5: 19, 2.5: 27, 4: 38, 6: 46, 10: 70, 16: 85, 25: 115, 35: 135, 50: 175, 70: 215, 95: 260, 120: 300 }, cu3: { 1.5: 17, 2.5: 25, 4: 35, 6: 42, 10: 60, 16: 80, 25: 100, 35: 125, 50: 170, 70: 210, 95: 255, 120: 290 },
+  al2: { 2.5: 20, 4: 28, 6: 36, 10: 50, 16: 60, 25: 85, 35: 100, 50: 140, 70: 175, 95: 215, 120: 245 }, al3: { 2.5: 19, 4: 28, 6: 32, 10: 47, 16: 60, 25: 80, 35: 95, 50: 130, 70: 165, 95: 200, 120: 220 } };
 CALC.cab = () => {
   const sh = openSheet('Кабель', `
     <div class="result"><div class="lbl">Мінімальний переріз</div><div class="big" data-o="s">—</div>
-      <div class="sub"><div>Падіння напруги<b data-o="du">—</b></div><div>Втрати потужності<b data-o="loss">—</b></div></div>
+      <div class="sub"><div>Падіння напруги<b data-o="du">—</b></div><div>Втрати потужності<b data-o="loss">—</b></div><div>За втратою напруги<b data-o="sd">—</b></div><div>За нагрівом (струм)<b data-o="sa">—</b></div></div>
       <div class="formula" data-o="f"></div></div>
     <div class="seg" data-kind><span class="pill"></span><button data-k="dc" class="on">DC (PV / АКБ)</button><button data-k="ac">AC 1 фаза</button><button data-k="ac3">AC 3 фази</button></div>
     <div class="row2">${numIn('Струм', 'data-i="i"', 14, 'А')}${numIn('Довжина в один бік', 'data-i="l"', 25, 'м')}</div>
     <div class="row2">${numIn('Напруга', 'data-i="u"', 400, 'В')}${numIn('Допустиме падіння', 'data-i="d"', 1.5, '%')}</div>
     <div class="field"><label>Матеріал</label><select data-i="mat"><option value="0.0175">Мідь</option><option value="0.028">Алюміній</option></select></div>
-    <p class="mute" style="font-size:13px">Орієнтири: PV-кабель ≤ 1–1,5 %, АКБ ≤ 1 %, AC ≤ 3 %. Переріз також має проходити за допустимим струмом (див. «Автомат»).</p>`);
+    <p class="mute" style="font-size:13px">Орієнтири: PV-кабель ≤ 1–1,5 %, АКБ ≤ 1 %, AC ≤ 3 %. Переріз перевіряється і за втратою напруги, і за нагрівом (допустимий струм для одножильних у трубі).</p>`);
   let kind = 'dc'; segPill($('[data-kind]', sh));
   $('[data-kind]', sh).onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; $$('[data-k]', sh).forEach(x => x.classList.toggle('on', x === b)); segPill($('[data-kind]', sh)); const u = $('[data-i="u"]', sh); u.value = kind === 'dc' ? 400 : kind === 'ac' ? 230 : 400; run(); };
   const run = () => {
@@ -842,12 +845,16 @@ CALC.cab = () => {
     const I = g('i'), L = g('l'), U = g('u'), d = g('d') / 100, rho = num($('[data-i="mat"]', sh).value);
     const k = kind === 'ac3' ? Math.sqrt(3) : 2;
     const sReq = k * L * I * rho / (d * U);
-    const s = STD.find(x => x >= sReq) || STD[STD.length - 1];
+    const tab = AMP[(rho > 0.02 ? 'al' : 'cu') + (kind === 'ac3' ? 3 : 2)];
+    const sDrop = STD.find(x => x >= sReq), sAmp = STD.find(x => tab[x] && tab[x] >= I);
+    const s = Math.max(sDrop || STD[STD.length - 1], sAmp || STD[STD.length - 1]);
+    $('[data-o="sd"]', sh).textContent = sDrop ? `${fmt(sDrop, 1)} мм²` : 'більше 150 мм²';
+    $('[data-o="sa"]', sh).innerHTML = sAmp ? `${fmt(sAmp, 1)} мм² (до ${tab[sAmp]} А)` : '<span style="color:var(--red)">понад 120 мм² — розділіть лінію</span>';
     const du = k * L * I * rho / s;
     $('[data-o="s"]', sh).innerHTML = `${fmt(s, 1)}<small>мм²</small>`;
     $('[data-o="du"]', sh).textContent = `${fmt(du, 2)} В (${fmt(du / U * 100, 2)} %)`;
     $('[data-o="loss"]', sh).textContent = `${fmt(du * I * (kind === 'ac3' ? Math.sqrt(3) : 1), 0)} Вт`;
-    $('[data-o="f"]', sh).textContent = `S = ${kind === 'ac3' ? '√3' : '2'} × L × I × ρ ÷ (ΔU) = ${fmt(sReq, 2)} мм² → стандартний ${s} мм².`;
+    $('[data-o="f"]', sh).textContent = `S = ${kind === 'ac3' ? '√3' : '2'} × L × I × ρ ÷ (ΔU) = ${fmt(sReq, 2)} мм²; за допустимим струмом ${fmt(I, 1)} А — не менше ${sAmp || '120+'} мм². Беремо більше з двох → ${s} мм². Автомат — не більший за допустимий струм кабелю.`;
   };
   sh.addEventListener('input', run); sh.addEventListener('change', run); run();
 };
@@ -917,7 +924,8 @@ function suggest(o) {
     if (o.type === 'inv') {
       if (o.phase && m.phase !== o.phase) ok = false;
       if (o.acKw) { if (!f.acKw || f.acKw < o.acKw) ok = false; else { score = f.acKw / o.acKw; if (f.acKw < o.acKw * 1.1) tight.push('номінал впритул'); } }
-      if (o.pvKw) { if (!f.pvKw || f.pvKw < o.pvKw) ok = false; else { score = score || f.pvKw / o.pvKw; if (f.pvKw < o.pvKw * 1.1) tight.push('PV-вхід впритул'); } }
+      /* панелей може бути до 25 % більше за PV-вхід лише з позначкою; менше 80 % — не підходить */
+      if (o.pvKw) { if (!f.pvKw || f.pvKw < o.pvKw * 0.8) ok = false; else { score = score || f.pvKw / o.pvKw; if (f.pvKw < o.pvKw) tight.push('панелей більше за PV-вхід'); else if (f.pvKw < o.pvKw * 1.1) tight.push('PV-вхід впритул'); } }
       if (o.peakKw && f.acKw && /1,5/.test(f.peak || '') && f.acKw * 1.5 < o.peakKw) tight.push('пік може не витягнути');
       if (o.peakKw && f.acKw && /2×/.test(f.peak || '') && f.acKw * 2 < o.peakKw) tight.push('пік може не витягнути');
     }
